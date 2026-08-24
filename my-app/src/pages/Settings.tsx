@@ -122,6 +122,9 @@ const LLM_PROVIDER_OPTIONS = [
   { value: 'OPENAI', label: 'OpenAI (gpt-4o-mini) — API 토큰 사용' },
 ]
 
+// OpenAI는 사용자가 늘어나면 API 토큰이 금방 바닥나서, 아무나 못 바꾸게 비밀번호로 막아둔다.
+const OPENAI_SWITCH_PASSWORD = '0825'
+
 const INITIAL = {
   language: 'ko',
   timezone: 'Asia/Seoul',
@@ -145,6 +148,9 @@ export function Settings() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [showOpenAiGate, setShowOpenAiGate] = useState(false)
+  const [openAiPassword, setOpenAiPassword] = useState('')
+  const [openAiGateError, setOpenAiGateError] = useState<string | null>(null)
 
   useEffect(() => {
     Promise.all([api.getCurrentUser(), api.getPlatformConnection()])
@@ -170,6 +176,33 @@ export function Settings() {
   function handleCancel() {
     setForm(committed)
     setSaveError(null)
+  }
+
+  function handleLlmProviderChange(value: string) {
+    if (value === 'OPENAI') {
+      setOpenAiPassword('')
+      setOpenAiGateError(null)
+      setShowOpenAiGate(true)
+      return
+    }
+    set('llmProvider', value as LlmProvider)
+  }
+
+  function handleOpenAiGateConfirm() {
+    if (openAiPassword !== OPENAI_SWITCH_PASSWORD) {
+      setOpenAiGateError('비밀번호가 올바르지 않습니다.')
+      return
+    }
+    set('llmProvider', 'OPENAI')
+    setShowOpenAiGate(false)
+    setOpenAiPassword('')
+    setOpenAiGateError(null)
+  }
+
+  function handleOpenAiGateCancel() {
+    setShowOpenAiGate(false)
+    setOpenAiPassword('')
+    setOpenAiGateError(null)
   }
 
   async function handleReconnect() {
@@ -264,7 +297,7 @@ export function Settings() {
             <SelectField
               label="답장 분류 · 분기 생성에 사용할 모델"
               value={form.llmProvider}
-              onChange={(v) => set('llmProvider', v as LlmProvider)}
+              onChange={handleLlmProviderChange}
               options={LLM_PROVIDER_OPTIONS}
             />
             <p className="font-suit text-[13px] font-medium leading-[1.5] text-muted">
@@ -385,6 +418,35 @@ export function Settings() {
         </div>
         {deleteError && <p className="text-right font-suit text-sm text-red-500">{deleteError}</p>}
       </div>
+
+      {showOpenAiGate && (
+        <Dialog
+          title="OpenAI 사용 설정"
+          description={
+            <>
+              <p>OpenAI는 API 토큰을 소모합니다. 비밀번호를 입력해야 사용 설정을 바꿀 수 있습니다.</p>
+              <input
+                type="password"
+                value={openAiPassword}
+                onChange={(e) => {
+                  setOpenAiPassword(e.target.value)
+                  setOpenAiGateError(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleOpenAiGateConfirm()
+                }}
+                placeholder="비밀번호"
+                autoFocus
+                className="font-suit w-full rounded-field bg-chip px-3 py-2 text-sm text-body shadow-hairline outline-none"
+              />
+              {openAiGateError && <p className="text-status-error">{openAiGateError}</p>}
+            </>
+          }
+          confirmLabel="확인"
+          onConfirm={handleOpenAiGateConfirm}
+          onCancel={handleOpenAiGateCancel}
+        />
+      )}
 
       {showDeleteDialog && (
         <Dialog
